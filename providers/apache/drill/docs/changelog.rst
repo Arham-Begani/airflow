@@ -26,6 +26,10 @@
 Changelog
 ---------
 
+.. note::
+  ``DrillHook`` now percent-encodes the login and password itself. If you percent-encoded them in the
+  connection so that special characters worked, change them back to the plain values.
+
 3.3.4
 .....
 

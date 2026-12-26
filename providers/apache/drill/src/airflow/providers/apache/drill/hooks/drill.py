@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any, NoReturn
+from urllib.parse import quote
 
 from sqlalchemy import create_engine
 
@@ -52,7 +53,12 @@ class DrillHook(DbApiHook):
     def get_conn(self) -> PoolProxiedConnection:
         """Establish a connection to Drillbit."""
         conn_md = self.get_connection(self.get_conn_id())
-        creds = f"{conn_md.login}:{conn_md.password}@" if conn_md.login else ""
+        creds = ""
+        if conn_md.login:
+            creds = quote(conn_md.login, safe="")
+            if conn_md.password:
+                creds += f":{quote(conn_md.password, safe='')}"
+            creds += "@"
         database_url = (
             f"{conn_md.extra_dejson.get('dialect_driver', 'drill+sadrill')}://{creds}"
             f"{conn_md.host}:{conn_md.port}/"

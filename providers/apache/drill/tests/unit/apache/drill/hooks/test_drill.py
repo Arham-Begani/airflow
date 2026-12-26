@@ -21,6 +21,7 @@ import json
 from unittest.mock import MagicMock, patch
 
 import pytest
+from sqlalchemy.engine import make_url
 from sqlalchemy_drill.drilldbapi import Connection as DrillConnection, Cursor
 
 from airflow.models import Connection
@@ -48,6 +49,32 @@ def test_get_host(host, expect_error):
                 DrillHook().get_conn()
         else:
             assert DrillHook().get_conn()
+
+
+@pytest.mark.parametrize(
+    ("login", "password"),
+    [
+        pytest.param("drill_user", "secret", id="plain"),
+        pytest.param("drill_user", "p@ss/w#rd", id="url-delimiters"),
+        pytest.param("drill_user", "what?", id="question-mark"),
+        pytest.param("drill_user", "pa%40ss", id="percent-sequence"),
+        pytest.param("drill_user", "a b+c", id="space-and-plus"),
+        pytest.param("domain:user@corp", "secret", id="special-login"),
+        pytest.param("drill_user", None, id="no-password"),
+    ],
+)
+@patch("airflow.providers.apache.drill.hooks.drill.create_engine", autospec=True)
+@patch.object(DrillHook, "get_connection", spec=DrillHook.get_connection)
+def test_get_conn_keeps_credentials_intact(mock_get_connection, mock_create_engine, login, password):
+    mock_get_connection.return_value = Connection(
+        conn_type="drill", host="drillbit", port=8047, login=login, password=password
+    )
+
+    DrillHook().get_conn()
+
+    url = make_url(mock_create_engine.call_args.args[0])
+    assert (url.username, url.password) == (login, password)
+    assert (url.host, url.port, url.database) == ("drillbit", 8047, "dfs")
 
 
 class TestDrillHook:
